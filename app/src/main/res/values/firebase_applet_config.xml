@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-chronolo-91a06f58-f44d-443f-a7f6-b791c51cd673</string>
+    <string name="recaptcha_site_key" translatable="false">6LeRIEouAAAAAEX48DO7QMs78raaca6KjD8V6kmS</string>
+</resources>

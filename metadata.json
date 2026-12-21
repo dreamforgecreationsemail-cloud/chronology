@@ -1,0 +1,6 @@
+{
+  "name": "Chronology",
+  "description": "AI-assisted chronology report generator that extracts dated events from notes and document photos into structured, shareable timelines.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

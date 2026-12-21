@@ -1,0 +1,151 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list &&
+             listVal.size() <= maxItems &&
+             (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidReportCategory(category) {
+      return category in ['LEGAL', 'MEDICAL', 'ADVOCACY', 'INCIDENT', 'RESEARCH', 'GENERAL'];
+    }
+
+    function isValidSignificance(sig) {
+      return sig in ['CRITICAL', 'HIGH', 'STANDARD', 'BACKGROUND'];
+    }
+
+    function isValidReport(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.category is string && isValidReportCategory(data.category) &&
+             data.executiveSummary is string && data.executiveSummary.size() <= 8000 &&
+             data.sourceNotes is string && data.sourceNotes.size() <= 30000 &&
+             isValidStringList(data.gapsAndConflicts, 30) &&
+             isValidStringList(data.keyEntities, 30) &&
+             data.dateRangeLabel is string && data.dateRangeLabel.size() <= 160 &&
+             data.eventCount is int && data.eventCount >= 0 && data.eventCount <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChronologyEvent(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.reportId is string && isValidId(data.reportId) &&
+             data.sortKey is string && data.sortKey.size() >= 1 && data.sortKey.size() <= 40 &&
+             data.displayDate is string && data.displayDate.size() >= 1 && data.displayDate.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 4000 &&
+             data.sourceRef is string && data.sourceRef.size() <= 240 &&
+             data.significance is string && isValidSignificance(data.significance) &&
+             isValidStringList(data.participants, 20) &&
+             data.verified is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/reports/{reportId} {
+      allow get: if isOwner(userId) && isValidId(reportId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(reportId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'category', 'executiveSummary', 'sourceNotes',
+                         'gapsAndConflicts', 'keyEntities', 'dateRangeLabel', 'eventCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'category', 'executiveSummary', 'sourceNotes',
+                         'gapsAndConflicts', 'keyEntities', 'dateRangeLabel', 'eventCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidReport(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(reportId) &&
+                       isValidReport(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Edit report metadata / summary / gaps / counts
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'category', 'executiveSummary', 'sourceNotes',
+                           'gapsAndConflicts', 'keyEntities', 'dateRangeLabel',
+                           'eventCount', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(reportId);
+
+      match /events/{eventId} {
+        allow get: if isOwner(userId) && isValidId(reportId) && isValidId(eventId);
+        allow list: if isOwner(userId) && isValidId(reportId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         isValidId(eventId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().reportId == reportId &&
+                         incoming().keys().hasAll([
+                           'userId', 'reportId', 'sortKey', 'displayDate', 'title',
+                           'description', 'sourceRef', 'significance', 'participants',
+                           'verified', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'reportId', 'sortKey', 'displayDate', 'title',
+                           'description', 'sourceRef', 'significance', 'participants',
+                           'verified', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidChronologyEvent(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/reports/$(reportId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         isValidId(eventId) &&
+                         isValidChronologyEvent(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().reportId == existing().reportId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Toggle verified status
+                           incoming().diff(existing()).affectedKeys().hasOnly(['verified', 'updatedAt']) ||
+                           // Action: Edit event content
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'sortKey', 'displayDate', 'title', 'description',
+                             'sourceRef', 'significance', 'participants', 'verified', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(reportId) && isValidId(eventId);
+      }
+    }
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "entities": {
+    "ChronologyReport": {
+      "title": "ChronologyReport",
+      "description": "An AI-generated or user-edited chronological report containing an executive summary, key entities, flagged gaps, and timeline metadata.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the report owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Concise title of the chronology report (1-200 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["LEGAL", "MEDICAL", "ADVOCACY", "INCIDENT", "RESEARCH", "GENERAL"],
+          "description": "Domain classification of the chronology report."
+        },
+        "executiveSummary": {
+          "type": "string",
+          "description": "High-level narrative summary of the chronological record."
+        },
+        "sourceNotes": {
+          "type": "string",
+          "description": "Raw source notes or imported crawler text used to generate the chronology."
+        },
+        "gapsAndConflicts": {
+          "type": "array",
+          "description": "Bounded list (max 30) of missing dates, timeline gaps, or conflicting statements detected."
+        },
+        "keyEntities": {
+          "type": "array",
+          "description": "Bounded list (max 30) of key people, agencies, or organizations referenced."
+        },
+        "dateRangeLabel": {
+          "type": "string",
+          "description": "Formatted date span covered by the chronology."
+        },
+        "eventCount": {
+          "type": "integer",
+          "description": "Number of chronological events in the report subcollection."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was last modified (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "category",
+        "executiveSummary",
+        "sourceNotes",
+        "gapsAndConflicts",
+        "keyEntities",
+        "dateRangeLabel",
+        "eventCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChronologyEvent": {
+      "title": "ChronologyEvent",
+      "description": "A single dated event entry within a ChronologyReport subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the owner."
+        },
+        "reportId": {
+          "type": "string",
+          "description": "Parent ChronologyReport document ID."
+        },
+        "sortKey": {
+          "type": "string",
+          "description": "ISO-8601 style sortable date key (e.g. 2025-03-14 or 0000-00-00)."
+        },
+        "displayDate": {
+          "type": "string",
+          "description": "Human-readable date or time label."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short event headline (1-200 chars)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed factual description of the event (1-4000 chars)."
+        },
+        "sourceRef": {
+          "type": "string",
+          "description": "Source document, crawler record, or note reference."
+        },
+        "significance": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "STANDARD", "BACKGROUND"],
+          "description": "Importance tier of the event in the chronology."
+        },
+        "participants": {
+          "type": "array",
+          "description": "Bounded list (max 20) of people or organizations involved in this event."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Whether the user has reviewed and verified this timeline entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the event was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the event was last modified (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "reportId",
+        "sortKey",
+        "displayDate",
+        "title",
+        "description",
+        "sourceRef",
+        "significance",
+        "participants",
+        "verified",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ChronologyReport" },
+      "description": "User-owned chronology reports."
+    },
+    "/users/{userId}/reports/{reportId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/ChronologyEvent" },
+      "description": "Chronological timeline entries belonging to a specific user report."
+    }
+  }
+}
